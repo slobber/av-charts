@@ -17,4 +17,13 @@
         <AdditionalFiles Include="PublicAPI.Shipped.txt" />
         <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
     </ItemGroup>
+
+    <ItemGroup>
+        <!--
+            The controls are the other half of this library rather than a host: the cached pens and text layouts
+            are drawing resources, and both halves draw. They stay internal, so nothing a package consumer sees
+            changes.
+        -->
+        <InternalsVisibleTo Include="AvCharts.Controls" />
+    </ItemGroup>
 </Project>

@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -6,6 +7,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using AvCharts.Axes;
 using AvCharts.Data;
+using AvCharts.Drawing;
 using AvCharts.Series;
 using AvCharts.Themes;
 
@@ -77,6 +79,29 @@ public class ChartOverview : Control
     private Grab _grab;
     private double _taken;
     private Cursor? _cursorBeforeDrag;
+
+    // The line each series was last drawn as, and the drawing it was built for. A window moving repaints the
+    // overview without changing any of it, so a pan pays for the rectangle and not for every reading again.
+    private readonly Dictionary<SeriesBase, Geometry> _lines = [];
+    private DrawKey? _drawnFor;
+
+    // Bumped whenever something the lines are made of changes - the readings, a series' colour, which series
+    // there are. A pan does not touch any of it.
+    private int _revision;
+
+    /// <summary>Everything the lines are built from: the readings' revision, the room, and where the track is.</summary>
+    /// <remarks>
+    /// The window's own position is not in it - the lines describe every reading, and the window is a rectangle
+    /// laid over them - which is what lets a drag keep them.
+    /// </remarks>
+    private readonly record struct DrawKey(
+        int Revision,
+        Orientation Orientation,
+        Size Bounds,
+        double Start,
+        double Length,
+        AxisUnitRange Across,
+        AxisUnitRange Up);
 
     /// <summary>Which part of the window a drag has hold of.</summary>
     private enum Grab
@@ -416,6 +441,13 @@ public class ChartOverview : Control
         AxisUnitRange yRange)
     {
         var columns = Math.Max(1, (int)Math.Ceiling(Orientation == Orientation.Horizontal ? length : bounds.Height));
+        var key = new DrawKey(_revision, Orientation, bounds.Size, start, length, xRange, yRange);
+
+        if (_drawnFor != key)
+        {
+            _lines.Clear();
+            _drawnFor = key;
+        }
 
         foreach (var series in chart.Series)
         {
@@ -424,41 +456,76 @@ public class ChartOverview : Control
                 continue;
             }
 
-            var xs = series.Units(ChartDimension.X);
-            var ys = series.Units(ChartDimension.Y);
-            var count = Math.Min(xs.Length, ys.Length);
-
-            if (count < Sampler.MinimumPoints)
+            if (!_lines.TryGetValue(series, out var geometry))
             {
-                continue;
-            }
+                geometry = Line(series, bounds, start, length, xRange, yRange, columns);
 
-            var geometry = new StreamGeometry();
-
-            using (var figures = geometry.Open())
-            {
-                foreach (var run in Runs(xs, ys, count, bounds, start, length, xRange, yRange))
+                // Nothing worth drawing is not kept: a series shorter than two readings has no line, and asking
+                // it again next paint costs a length check rather than a scan of the readings.
+                if (geometry is null)
                 {
-                    var drawn = Sampler.Reduce(run, columns, SamplingMode.MinMax);
-
-                    if (drawn.Count < Sampler.MinimumPoints)
-                    {
-                        continue;
-                    }
-
-                    figures.BeginFigure(drawn[0], false);
-
-                    for (var index = 1; index < drawn.Count; index++)
-                    {
-                        figures.LineTo(drawn[index]);
-                    }
-
-                    figures.EndFigure(false);
+                    continue;
                 }
+
+                _lines[series] = geometry;
             }
 
-            context.DrawGeometry(null, new Pen(colour, 1), geometry);
+            context.DrawGeometry(null, RenderCache.Pen(colour, 1), geometry);
         }
+    }
+
+    /// <summary>Builds one series' line across the whole of its readings.</summary>
+    /// <param name="series">The series.</param>
+    /// <param name="bounds">The box the overview is drawn in.</param>
+    /// <param name="start">Where the track starts along the overview.</param>
+    /// <param name="length">How long the track is.</param>
+    /// <param name="xRange">What the readings cover across.</param>
+    /// <param name="yRange">What they cover up.</param>
+    /// <param name="columns">How many columns of pixels the line is thinned to.</param>
+    /// <returns>The line, or null when the series has too few readings to have one.</returns>
+    private Geometry? Line(
+        SeriesBase series,
+        Rect bounds,
+        double start,
+        double length,
+        AxisUnitRange xRange,
+        AxisUnitRange yRange,
+        int columns)
+    {
+        var xs = series.Units(ChartDimension.X);
+        var ys = series.Units(ChartDimension.Y);
+        var count = Math.Min(xs.Length, ys.Length);
+
+        if (count < Sampler.MinimumPoints)
+        {
+            return null;
+        }
+
+        var geometry = new StreamGeometry();
+
+        using (var figures = geometry.Open())
+        {
+            foreach (var run in Runs(xs, ys, count, bounds, start, length, xRange, yRange))
+            {
+                var drawn = Sampler.Reduce(run, columns, SamplingMode.MinMax);
+
+                if (drawn.Count < Sampler.MinimumPoints)
+                {
+                    continue;
+                }
+
+                figures.BeginFigure(drawn[0], false);
+
+                for (var index = 1; index < drawn.Count; index++)
+                {
+                    figures.LineTo(drawn[index]);
+                }
+
+                figures.EndFigure(false);
+            }
+        }
+
+        return geometry;
     }
 
     /// <summary>Maps the readings onto the overview, in runs that a gap in them breaks.</summary>
@@ -589,6 +656,12 @@ public class ChartOverview : Control
         {
             previous.VisibleRangeChanged -= OnWindowChanged;
             previous.LayoutUpdated -= OnChartLaidOut;
+            previous.Series.CollectionChanged -= OnSeriesListChanged;
+
+            foreach (var series in previous.Series)
+            {
+                UnwatchSeries(series);
+            }
         }
 
         _watched = chart;
@@ -597,9 +670,72 @@ public class ChartOverview : Control
         {
             chart.VisibleRangeChanged += OnWindowChanged;
             chart.LayoutUpdated += OnChartLaidOut;
+            chart.Series.CollectionChanged += OnSeriesListChanged;
+
+            foreach (var series in chart.Series)
+            {
+                WatchSeries(series);
+            }
         }
 
+        InvalidateLines();
         Refresh();
+    }
+
+    /// <summary>Listens to one series for the changes that make the line drawn for it stale.</summary>
+    /// <param name="series">The series.</param>
+    private void WatchSeries(SeriesBase series)
+    {
+        series.Invalidated += OnSeriesChanged;
+        series.VisibleChanged += OnSeriesChanged;
+    }
+
+    /// <summary>Stops listening to one series.</summary>
+    /// <param name="series">The series.</param>
+    private void UnwatchSeries(SeriesBase series)
+    {
+        series.Invalidated -= OnSeriesChanged;
+        series.VisibleChanged -= OnSeriesChanged;
+    }
+
+    /// <summary>Answers a series whose readings, colour or visibility changed.</summary>
+    /// <param name="sender">The series.</param>
+    /// <param name="e">Unused.</param>
+    private void OnSeriesChanged(object? sender, EventArgs e) => InvalidateLines();
+
+    /// <summary>Answers a series being added to or taken off the chart.</summary>
+    /// <param name="sender">The chart's series list.</param>
+    /// <param name="e">What changed.</param>
+    private void OnSeriesListChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
+        {
+            foreach (SeriesBase series in e.OldItems)
+            {
+                UnwatchSeries(series);
+            }
+        }
+
+        if (e.NewItems is not null)
+        {
+            foreach (SeriesBase series in e.NewItems)
+            {
+                WatchSeries(series);
+            }
+        }
+
+        InvalidateLines();
+    }
+
+    /// <summary>Drops every kept line and asks for a repaint.</summary>
+    /// <remarks>
+    /// The revision rather than only the dictionary: a repaint can be coalesced with one already asked for, and
+    /// the number is what the next paint compares its drawing against.
+    /// </remarks>
+    private void InvalidateLines()
+    {
+        _revision++;
+        InvalidateVisual();
     }
 
     /// <summary>Answers a chart's window moving.</summary>

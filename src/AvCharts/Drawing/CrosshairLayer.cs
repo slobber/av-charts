@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
 
@@ -104,13 +103,7 @@ public class CrosshairLayer : ChartLayer
         double across,
         bool vertical)
     {
-        var label = new FormattedText(
-            text,
-            CultureInfo.CurrentCulture,
-            FlowDirection.LeftToRight,
-            Typeface,
-            FontSize,
-            foreground);
+        var label = RenderCache.Text(text, Typeface, FontSize, foreground);
 
         const double Padding = 3;
         const double Gap = 1;

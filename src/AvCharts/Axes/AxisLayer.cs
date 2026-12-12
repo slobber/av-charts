@@ -298,7 +298,7 @@ public class AxisLayer : ChartLayer
         }
 
         var ink = section.NameBrush ?? section.Border?.Brush ?? FillInk(section);
-        var text = Renderer.CreateLabel(section.Name, ink);
+        var text = Renderer.LabelFor(section.Name, ink);
 
         if (!isVertical)
         {
@@ -324,7 +324,7 @@ public class AxisLayer : ChartLayer
     /// <param name="section">The section.</param>
     /// <returns>The brush, or null when there is nothing to take a colour from.</returns>
     private static IBrush? FillInk(AxisSection section) =>
-        (section.Fill as ISolidColorBrush)?.Color is { } colour ? new SolidColorBrush(colour) : null;
+        (section.Fill as ISolidColorBrush)?.Color is { } colour ? RenderCache.Solid(colour) : null;
 
     /// <summary>
     /// Draws the axis' title, out beyond the labels and reading along the axis.
@@ -346,7 +346,7 @@ public class AxisLayer : ChartLayer
             return;
         }
 
-        var title = Renderer.CreateTitle(TitleBrush);
+        var title = Renderer.TitleFor(TitleBrush);
         var far = Renderer.Placement == AxisPlacement.End;
         var edge = isVertical ? (far ? plot.Right : plot.Left) : (far ? plot.Top : plot.Bottom);
         var beyond = Renderer.MeasureLabelRoom(layout) + Renderer.TitleGap;
@@ -425,7 +425,7 @@ public class AxisLayer : ChartLayer
             return;
         }
 
-        var label = Renderer.CreateLabel(tick.Label, LabelBrush);
+        var label = Renderer.LabelFor(tick.Label, LabelBrush);
         var offset = Renderer.OutwardReach + gap + stagger;
 
         if (Renderer.LabelRotation == 0)

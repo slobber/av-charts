@@ -153,7 +153,7 @@ public class LineSeries<T> : PlotSeries<T>
 
         if (_line is not null && stroke is not null)
         {
-            context.DrawGeometry(null, new Pen(stroke, StrokeThickness), _line);
+            context.DrawGeometry(null, RenderCache.Pen(stroke, StrokeThickness), _line);
         }
     }
 }

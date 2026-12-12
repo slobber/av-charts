@@ -1,8 +1,8 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
 using AvCharts.Axes;
 using AvCharts.Data;
+using AvCharts.Drawing;
 using AvCharts.Series;
 
 
@@ -150,17 +150,23 @@ public class Section : ChartElement
 
         if (Border is { } border)
         {
-            foreach (var end in new[] { low, high })
-            {
-                context.DrawLine(
-                    border,
-                    _dimension == ChartDimension.X ? new Point(end, plot.Y) : new Point(plot.X, end),
-                    _dimension == ChartDimension.X ? new Point(end, plot.Bottom) : new Point(plot.Right, end));
-            }
+            DrawEdge(context, border, low, plot);
+            DrawEdge(context, border, high, plot);
         }
 
         DrawName(context, renderContext, band);
     }
+
+    /// <summary>Draws one end of the band, across the plot and square to the axis the band runs along.</summary>
+    /// <param name="context">The drawing context.</param>
+    /// <param name="border">The pen the band's edge is drawn with.</param>
+    /// <param name="end">Where the end sits, in this layer's coordinates.</param>
+    /// <param name="plot">The plot the band runs across.</param>
+    private void DrawEdge(DrawingContext context, Pen border, double end, Rect plot) =>
+        context.DrawLine(
+            border,
+            _dimension == ChartDimension.X ? new Point(end, plot.Y) : new Point(plot.X, end),
+            _dimension == ChartDimension.X ? new Point(end, plot.Bottom) : new Point(plot.Right, end));
 
     /// <summary>
     /// Places one end of the section, treating an unset end as the edge of the plot rather than as a missing
@@ -202,10 +208,8 @@ public class Section : ChartElement
             return;
         }
 
-        var text = new FormattedText(
+        var text = RenderCache.Text(
             _name,
-            CultureInfo.CurrentCulture,
-            FlowDirection.LeftToRight,
             new Typeface(FontFamily.Default),
             FontSize,
             NameBrush ?? Border?.Brush ?? FillInk());
@@ -226,5 +230,5 @@ public class Section : ChartElement
     /// </summary>
     /// <returns>The brush, or null when there is nothing to take a colour from.</returns>
     private IBrush? FillInk() =>
-        (Fill as ISolidColorBrush)?.Color is { } colour ? new SolidColorBrush(colour) : null;
+        (Fill as ISolidColorBrush)?.Color is { } colour ? RenderCache.Solid(colour) : null;
 }

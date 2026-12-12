@@ -77,10 +77,12 @@ public class SeriesLayer : ChartLayer
         // ink in the axis' gutter, over its labels, where it reads as a fault rather than as data.
         using (context.PushClip(PlotBounds))
         {
-            // A snapshot: painting a series can finish a lazy update, and that in turn can tell every element the
-            // mapping moved.
-            foreach (var series in _series.ToArray())
+            // Read by index rather than copied: painting can finish a lazy update, but it cannot add or remove a
+            // series, and a frame should not pay for a copy of the list it almost never needs.
+            for (var index = 0; index < _series.Count; index++)
             {
+                var series = _series[index];
+
                 // A hidden series stays on this layer's list - it is still the chart's series - and paints nothing.
                 if (!series.Visible)
                 {

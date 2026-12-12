@@ -27,7 +27,7 @@
 
     <PropertyGroup>
         <!-- One place to move the whole stack: the libraries, the gallery and the tests all follow. -->
-        <AvaloniaVersion>12.1.4</AvaloniaVersion>
+        <AvaloniaVersion>12.2.1</AvaloniaVersion>
     </PropertyGroup>
 
     <!-- What a shipped package carries beyond the assembly: source link, a symbol package and the README. -->

@@ -58,6 +58,30 @@ public class ChartOverviewTests
     }
 
     [Fact]
+    public void The_shape_follows_the_readings_when_they_change_after_a_paint()
+    {
+        var (chart, overview, _) = Page();
+
+        // Only the shape's ink is measured: the window is a rectangle over the first fifth of the track and would
+        // be read as ink too.
+        overview.WindowFill = null;
+        overview.WindowPen = null;
+
+        var series = (LineSeries<double>)chart.Series[0];
+        var column = (int)(PlotStart(chart, Orientation.Horizontal) + (Track(chart, Orientation.Horizontal) * 0.1));
+
+        // The readings climb from nothing to a hundred, so a tenth of the way along the shape is near the floor.
+        Assert.InRange(Top(Picture(overview), column), Thickness * 0.8, Thickness);
+
+        // Turned around, a tenth of the way along is near the ceiling. A line kept from the first paint would still
+        // be at the floor, which is the thing a cache of it must not do.
+        series.YSelector = value => 100 - value;
+        Lay(chart);
+
+        Assert.InRange(Top(Picture(overview), column), 0, Thickness * 0.2);
+    }
+
+    [Fact]
     public void The_shape_is_drawn_in_the_colour_the_chart_gave_the_series()
     {
         var (_, overview, theme) = Page();
@@ -311,6 +335,23 @@ public class ChartOverviewTests
         }
 
         return picture;
+    }
+
+    /// <summary>Where the topmost painted pixel in a column is, in the picture; -1 when the column is empty.</summary>
+    /// <param name="picture">The picture.</param>
+    /// <param name="column">The column to read.</param>
+    /// <returns>The row.</returns>
+    private static int Top(RenderTargetBitmap picture, int column)
+    {
+        for (var y = 0; y < picture.PixelSize.Height; y++)
+        {
+            if (Ink.Count(picture, new Rect(column, y, 1, 1)) > 0)
+            {
+                return y;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>Lays a chart out at the size the page gives one.</summary>

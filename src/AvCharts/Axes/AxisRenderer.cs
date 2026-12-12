@@ -2,8 +2,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
 
-
 using AvCharts.Data;
+using AvCharts.Drawing;
 
 
 
@@ -585,7 +585,7 @@ public sealed class AxisRenderer
     /// <returns>The size of the text as it would be drawn.</returns>
     public Size MeasureLabel(string text)
     {
-        var formatted = CreateLabel(text, null);
+        var formatted = LabelFor(text, null);
         return new Size(formatted.Width, formatted.Height);
     }
 
@@ -639,6 +639,23 @@ public sealed class AxisRenderer
     /// the title one colour and the labels another, and nothing else about it is meant to stand out from them.
     /// </remarks>
     public FormattedText CreateTitle(IBrush? brush) => CreateLabel(Axis.Title ?? string.Empty, brush);
+
+    /// <summary>Lays a label out for drawing, reusing the layout the render cache already has for it.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="brush">The brush to draw it with.</param>
+    /// <returns>The laid-out text; a fresh instance of what <see cref="CreateLabel"/> would build.</returns>
+    /// <remarks>
+    /// The cache's layout is shared by everything drawn with the same words, face and ink, so a layer must not
+    /// write on it - read the size and draw it, which is all the axis does. <see cref="CreateLabel"/> stays a
+    /// fresh layout for a host, which may want to.
+    /// </remarks>
+    internal FormattedText LabelFor(string text, IBrush? brush) =>
+        RenderCache.Text(text ?? string.Empty, Typeface, FontSize, brush);
+
+    /// <summary>Lays the axis' title out, reusing the cached layout.</summary>
+    /// <param name="brush">The brush to draw it with.</param>
+    /// <returns>The laid-out title.</returns>
+    internal FormattedText TitleFor(IBrush? brush) => LabelFor(Axis.Title ?? string.Empty, brush);
 
     private double Position(in AxisLayout layout, double unit, Rect plotBounds)
     {

@@ -1115,7 +1115,7 @@ public class PieSeries<T> : SeriesBase
 
         // The line that reaches a label is a hairline in the same ink as the text: it is part of the label rather
         // than part of the chart, so it is drawn in what the words are drawn in.
-        var pen = new Pen(ink, 1);
+        var pen = RenderCache.Pen(ink, 1);
 
         foreach (var label in _labels)
         {

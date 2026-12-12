@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Media;
 using AvCharts.Axes;
 using AvCharts.Data;
+using AvCharts.Drawing;
 using AvCharts.Elements;
 using AvCharts.Transforms;
 
@@ -438,9 +439,9 @@ public abstract class SeriesBase : IChartElement
     /// wide - a box's middle drawn in the tint of the box it sits in is a middle nobody sees.
     /// </para>
     /// </remarks>
-    private protected static Pen? OutlineOf(IBrush? fill) =>
+    private protected static IPen? OutlineOf(IBrush? fill) =>
         fill is ISolidColorBrush solid && solid.Color.A < byte.MaxValue
-            ? new Pen(new SolidColorBrush(solid.Color), 1)
+            ? RenderCache.Pen(RenderCache.Solid(solid.Color), 1)
             : null;
 
     /// <summary>

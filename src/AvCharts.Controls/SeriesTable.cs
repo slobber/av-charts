@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using AvCharts.Drawing;
 using AvCharts.Series;
 using ResizeGlyph = Avalonia.Controls.Shapes.Path;
 
@@ -936,7 +937,7 @@ public sealed class SeriesTable : TableView
             if (thickness.Top > 0)
             {
                 context.DrawLine(
-                    new Pen(brush, thickness.Top),
+                    RenderCache.Pen(brush, thickness.Top),
                     new Avalonia.Point(bounds.Left, thickness.Top / 2),
                     new Avalonia.Point(bounds.Right, thickness.Top / 2));
             }
@@ -944,7 +945,7 @@ public sealed class SeriesTable : TableView
             if (thickness.Bottom > 0)
             {
                 context.DrawLine(
-                    new Pen(brush, thickness.Bottom),
+                    RenderCache.Pen(brush, thickness.Bottom),
                     new Avalonia.Point(bounds.Left, bounds.Bottom - (thickness.Bottom / 2)),
                     new Avalonia.Point(bounds.Right, bounds.Bottom - (thickness.Bottom / 2)));
             }
@@ -952,7 +953,7 @@ public sealed class SeriesTable : TableView
             if (thickness.Left > 0)
             {
                 context.DrawLine(
-                    new Pen(brush, thickness.Left),
+                    RenderCache.Pen(brush, thickness.Left),
                     new Avalonia.Point(thickness.Left / 2, bounds.Top),
                     new Avalonia.Point(thickness.Left / 2, bounds.Bottom));
             }
@@ -960,7 +961,7 @@ public sealed class SeriesTable : TableView
             if (thickness.Right > 0)
             {
                 context.DrawLine(
-                    new Pen(brush, thickness.Right),
+                    RenderCache.Pen(brush, thickness.Right),
                     new Avalonia.Point(bounds.Right - (thickness.Right / 2), bounds.Top),
                     new Avalonia.Point(bounds.Right - (thickness.Right / 2), bounds.Bottom));
             }
