@@ -46,8 +46,10 @@ jobs:
           dotnet-version: |
             10.0.x
 
+      # The banded id the browser head targets: a hosted runner's default SDK can be newer than net10, and
+      # plain `wasm-tools` would then install that newer band instead.
       - name: Install the wasm workload
-        run: dotnet workload install wasm-tools
+        run: dotnet workload install wasm-tools-net10
 
       - name: Build the API reference
         run: |
