@@ -7,8 +7,10 @@ name: ci
 # - the gallery targets net10.0 and is part of the solution, which is why the whole solution is built;
 # - the gallery is compiled ahead of time when it is published (`RunAOTCompilation` in its project), and that
 #   makes the `wasm-tools` workload a requirement of *building* the solution as well: measured, without it the
-#   build stops at `error NETSDK1147: To build this project, the following workloads must be installed`. So
-#   both jobs install it before they restore;
+#   build stops at `error NETSDK1147: To build this project, the following workloads must be installed`. The
+#   banded id is installed on purpose - a hosted runner's default SDK can be newer than net10, and plain
+#   `wasm-tools` would then install the newer band, leaving `wasm-tools-net10` missing. So both jobs install
+#   `wasm-tools-net10` before they restore;
 # - a slot for the private feed's credentials is kept, the same shape the rest of the org uses.
 #
 # Two jobs, because the golden images can only be compared on one platform: a picture is the rasterizer's
@@ -44,7 +46,7 @@ jobs:
 
       # Before anything builds the solution: see the note at the top of this file.
       - name: Install the wasm workload
-        run: dotnet workload install wasm-tools
+        run: dotnet workload install wasm-tools-net10
 
       # The API site is built on every run, so that a link the reference cannot resolve - a `<see cref>` that
       # names a type that moved, a file that is not there - is a failing build rather than something someone
@@ -128,7 +130,7 @@ jobs:
 
       # The same requirement as the other job's: see the note at the top of this file.
       - name: Install the wasm workload
-        run: dotnet workload install wasm-tools
+        run: dotnet workload install wasm-tools-net10
 
       - name: Restore
         run: dotnet restore AvCharts.slnx

@@ -55,9 +55,10 @@ jobs:
       # building the solution at all - measured in `ci.yml`, without it this stops at `error NETSDK1147` and the
       # release never gets as far as packing anything. This step is why the release could not publish: the
       # workflow was written before the browser head existed. `ci.yml` installs the same workload for the same
-      # reason.
+      # reason. The banded id is the one the project needs: a hosted runner's default SDK can be newer than
+      # net10, and plain `wasm-tools` would then install that newer band instead.
       - name: Install the workload that building the solution needs
-        run: dotnet workload install wasm-tools
+        run: dotnet workload install wasm-tools-net10
 
       - name: Build, test and pack
         run: |
